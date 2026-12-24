@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Floorlight Studio</title>
+<link rel="stylesheet" href="css/studio.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="Studio view. Click the floor to walk there."></canvas>
+<canvas id="sensor" hidden></canvas>
+<header class="bar" id="top">
+  <strong>Floorlight Studio</strong>
+  <div class="seg" id="worlds" role="group" aria-label="World"></div>
+  <span class="push"></span>
+  <p id="status" role="status"></p>
+  <button id="camBtn" class="main">Play with my camera</button>
+  <button id="setupBtn">Set up</button>
+  <button id="project">Project<span> full screen</span></button>
+</header>
+<footer class="bar" id="bottom">
+  <div class="seg" id="views" role="group" aria-label="View">
+    <button data-v="eyes">Player's eyes</button><button data-v="room">Room</button><button data-v="top">Above</button><button data-v="sensor">ZED camera</button>
+  </div>
+  <p id="hint"></p>
+  <div id="touch"><button id="jump">Jump</button></div>
+</footer>
+<aside id="setup" hidden aria-label="Set up">
+  <h2>Set up</h2>
+  <fieldset><legend>Who is playing</legend>
+    <label><input type="radio" name="input" value="studio" checked> A person in the studio</label>
+    <label class="sub" id="simZed"><input type="checkbox" id="useSensor"> Track them with the simulated ZED</label>
+    <label><input type="radio" name="input" value="zed"> ZED 2i, or Isaac Sim</label>
+    <label><input type="radio" name="input" value="webcam"> This device's camera</label>
+  </fieldset>
+  <fieldset><legend>Depth is drawn for</legend>
+    <label><input type="radio" name="eye" value="player" checked> The tracked player</label>
+    <label><input type="radio" name="eye" value="all"> Everyone, from above</label>
+    <label id="eyeView"><input type="radio" name="eye" value="view"> This view</label>
+  </fieldset>
+  <fieldset><legend>Projector</legend>
+    <p id="calNote">Not lined up yet.</p>
+    <div class="row"><button id="auto">Line up with camera</button><button id="hand">Line up by hand</button></div>
+    <label class="range">Projector light <input type="range" id="light" min="0.4" max="2.4" step="0.05" value="1.15"></label>
+    <label class="range" id="roomRow">Room light <input type="range" id="roomLight" min="0.05" max="1" step="0.05" value="0.45"></label>
+  </fieldset>
+  <div class="row"><label class="check"><input type="checkbox" id="snd" checked> Sound</label><button id="restart">Restart world</button><button id="closeSetup">Done</button></div>
+</aside>
+<figure id="camView" hidden aria-label="Your camera"></figure>
+<div id="handles" hidden></div>
+<div id="tip" hidden></div>
+<div id="load"><div><strong>Floorlight Studio</strong><p id="loadText">Loading the room…</p><progress id="loadBar" max="1" value="0"></progress></div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
