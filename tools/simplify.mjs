@@ -1,5 +1,5 @@
 // Thins out the baked meshes for laptops, keeping their outlines and texture seams.
-// node tools/simplify.mjs            needs `npm i --no-save meshoptimizer`
+// node tools/simplify.mjs            after `npm install`; then `npm run pack` to rebuild model.bin
 import fs from 'fs'; import { MeshoptSimplifier as S } from 'meshoptimizer'; await S.ready;
 const plan = { garden: { garden: [0.5, 0.0012] }, canyon: { gorge: [0.4, 0.004], path: [0.35, 0.0015] }, room: { room: [0.6, 0.001], unit: [0.7, 0.0004] } };
 for (const [world, parts] of Object.entries(plan)) {

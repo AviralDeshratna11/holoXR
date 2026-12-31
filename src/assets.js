@@ -13,11 +13,22 @@ export function geometry(m) {
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(m.i) : new Uint16Array(m.i), 1)); return g;
 }
+function packedGeometry(m) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.position, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+  g.setIndex(new THREE.BufferAttribute(m.index, 1)); return g;
+}
+// The meshoptimizer-packed model (tools/pack.mjs), about a sixth of the JSON's size; the JSON if it is missing.
+async function readModel(name) {
+  const bin = await fetch(here(`assets/${name}/model.bin`)).catch(() => null);
+  if (bin?.ok) { const { unpack } = await import('./meshpack.js'); const j = await unpack(await bin.arrayBuffer()); return { info: j.info, meshes: j.meshes.map((m) => ({ ...m, geometry: packedGeometry(m) })) }; }
+  const res = await fetch(here(`assets/${name}/model.json`)); if (!res.ok) throw new Error(`Could not load the ${name} model (${res.status})`);
+  const j = await res.json(); return { info: j.info, meshes: j.meshes.map((m) => ({ name: m.name, tex: m.tex, at: m.at, geometry: geometry(m) })) };
+}
 // Returns { info, parts: { name: { geometry, map, at } } }.
 export async function loadWorld(name, say = () => {}) {
-  const res = await fetch(here(`assets/${name}/model.json`)); if (!res.ok) throw new Error(`Could not load the ${name} model (${res.status})`);
-  const j = await res.json(), parts = {}; let n = 0;
-  await Promise.all(j.meshes.map(async (m) => { const map = m.tex ? await texture(`assets/${name}/${m.tex}`) : null; parts[m.name] = { geometry: geometry(m), map, at: m.at || [0, 0, 0] }; say(++n / j.meshes.length); }));
+  const j = await readModel(name), parts = {}; let n = 0;
+  await Promise.all(j.meshes.map(async (m) => { const map = m.tex ? await texture(`assets/${name}/${m.tex}`) : null; parts[m.name] = { geometry: m.geometry, map, at: m.at || [0, 0, 0] }; say(++n / j.meshes.length); }));
   return { info: j.info, parts };
 }
 export const baked = (part, o = {}) => new THREE.MeshBasicMaterial({ map: part.map, ...o });

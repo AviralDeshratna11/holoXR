@@ -1,0 +1,5 @@
+# Shell scripts and container files run on Linux: keep LF endings on every checkout
+*.sh text eol=lf
+cloud/Dockerfile.* text eol=lf
+# Packed models
+*.bin binary

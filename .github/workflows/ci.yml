@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests (touch detection, calibration, rehab, packed models)
+        run: npm test
+      - name: Packed models are up to date with their JSON sources
+        run: |
+          npm run pack
+          git diff --exit-code -- 'assets/*/model.bin' || (echo "Run npm run pack and commit assets/*/model.bin" && exit 1)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Python files compile
+        run: python -m py_compile serve.py bridge/zed_bridge.py isaac/run_projection.py isaac/build_scene.py tools/export_models.py
+      - name: Shell scripts parse
+        run: bash -n cloud/setup.sh && bash -n cloud/run.sh
+      - name: Browser smoke test (CPU renderer)
+        run: |
+          npx playwright install --with-deps chromium
+          python serve.py 8000 --no-open &
+          sleep 2
+          node tools/smoke.mjs --gl swiftshader --out runs/smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: runs/smoke
+          if-no-files-found: ignore

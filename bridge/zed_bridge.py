@@ -28,7 +28,11 @@ ap.add_argument("--stand-in", action="store_true")
 ap.add_argument("--no-bodies", action="store_true", help="skip body tracking, for slower graphics cards")
 ap.add_argument("--depth-mode", default="NEURAL", choices=["NEURAL", "NEURAL_PLUS", "NEURAL_LIGHT", "ULTRA"])
 ap.add_argument("--port", type=int, default=8765)
+ap.add_argument("--depth-size", default="640x360", help="depth picture sent to the page; 320x180 for a slow link such as an SSH tunnel")
+ap.add_argument("--stats-every", type=float, default=0, help="print frame rates every this many seconds; 0 for never")
 args = ap.parse_args()
+DW, DH = (int(v) for v in args.depth_size.lower().split("x"))
+sent = {"depth": 0, "pictures": 0, "people": 0}
 
 studios, watchers, loop, running, snap = set(), set(), None, True, threading.Event()
 last_picture, last_person, problem, waiting = None, None, None, {}
@@ -45,6 +49,8 @@ def send(data):
 
 def send_depth(data):
     """Only to pages that have dealt with the last picture, so a slow PC never falls behind."""
+    sent["depth"] += 1
+
     def go():
         ready = [ws for ws in studios if waiting.get(ws, 0) < 2]
         for ws in ready:
@@ -80,7 +86,7 @@ def camera():
     zed = sl.Camera()
     if (e := zed.open(init)) > sl.ERROR_CODE.SUCCESS:
         return fail(f"The ZED did not open: {e}")
-    size = sl.Resolution(640, 360)
+    size = sl.Resolution(DW, DH)
     cam = zed.get_camera_information(size).camera_configuration.calibration_parameters.left_cam
     bodies = None
     if not args.no_bodies:
@@ -141,20 +147,28 @@ class StandIn:
         return q[:, 0] * self.F / q[:, 2] + self.W / 2, q[:, 1] * self.F / q[:, 2] + self.H / 2, q[:, 2]
 
     def depth(self):
+        """The floor and the person, with the same depth error as the studio's simulated ZED (src/depthcam.js):
+        smooth disparity error 0.2 px plus 0.12 px per pixel, so touch detection sees what it would on the camera."""
+        import cv2
+
         z = self.floor.copy()
         if last_person is not None:
             u, v, d = self.pixels(last_person)
-            order = np.argsort(-d)
-            u, v, d = u[order].astype(int), v[order].astype(int), d[order]
-            for i in range(-3, 4):
-                for j in range(-3, 4):
-                    ok = (u + i >= 0) & (u + i < self.W) & (v + j >= 0) & (v + j < self.H) & (d > 0.3)
-                    a, b = v[ok] + j, u[ok] + i
+            order = np.argsort(-d)  # far first, so nearer points overwrite them
+            u, v, d = u[order], v[order], d[order]
+            r = int(np.clip(np.ceil(0.012 * self.F / max(0.5, float(np.median(d)))), 1, 3))  # about the body mesh's point spacing
+            ui, vi = np.rint(u).astype(int), np.rint(v).astype(int)
+            for i in range(-r, r + 1):
+                for j in range(-r, r + 1):
+                    ok = (ui + i >= 0) & (ui + i < self.W) & (vi + j >= 0) & (vi + j < self.H) & (d > 0.3)
+                    a, b = vi[ok] + j, ui[ok] + i
                     z[a, b] = np.where(z[a, b] > 0, np.minimum(z[a, b], d[ok]), d[ok])
-        coarse = self.rng.normal(0, 0.18, (self.H // 4 + 1, self.W // 4 + 1)).repeat(4, 0).repeat(4, 1)[: self.H, : self.W]
+        block = self.rng.normal(0, 1, (self.H // 4 + 2, self.W // 4 + 2)).astype(np.float32)
+        soft = cv2.resize(block, (self.W + 8, self.H + 8), interpolation=cv2.INTER_LINEAR)[4 : 4 + self.H, 4 : 4 + self.W]
+        err = 0.2 * soft + 0.12 * self.rng.normal(0, 1, (self.H, self.W)).astype(np.float32)
         fb = 529.8 * 0.12
         with np.errstate(divide="ignore", invalid="ignore"):
-            z = np.where(z > 0, fb / (fb / z + coarse), 0)
+            z = np.where(z > 0, fb / (fb / z + err), 0)
         return np.clip(z * 1000, 0, 65535).astype("<u2")
 
     def grey(self):
@@ -206,8 +220,10 @@ async def client(ws):
             elif role == "studio":
                 if m[:2] == b"\xff\xd8":
                     last_picture = m
+                    sent["pictures"] += 1
                 elif len(m) > 40 and struct.unpack_from("<II", m) == (MAGIC, PERSON):
                     last_person = np.frombuffer(m, "<f4", offset=40).reshape(-1, 3)
+                    sent["people"] += 1
                 websockets.broadcast(watchers, m)
     except websockets.ConnectionClosed:
         pass
@@ -228,9 +244,18 @@ async def guard(connection, request):
         return connection.respond(403, "Open the studio from this PC.\n")
 
 
+async def stats():
+    while args.stats_every > 0:
+        before = dict(sent)
+        await asyncio.sleep(args.stats_every)
+        rate = {k: (sent[k] - before[k]) / args.stats_every for k in sent}
+        print(f"depth {rate['depth']:.1f}/s to {len(studios)} page(s); from the page {rate['pictures']:.1f} pictures/s, {rate['people']:.1f} person/s; Isaac {'connected' if watchers else 'not connected'}", flush=True)
+
+
 async def main():
     global loop
     loop = asyncio.get_running_loop()
+    asyncio.get_running_loop().create_task(stats())
     threading.Thread(target=StandIn().run if args.stand_in else camera, daemon=True).start()
     async with websockets.serve(client, "127.0.0.1", args.port, max_size=2**23, process_request=guard, compression=None):
         print("Bridge ready. Choose \"ZED 2i, or Isaac Sim\" under Set up in the studio. Ctrl+C stops it.")

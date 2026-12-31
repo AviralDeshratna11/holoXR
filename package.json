@@ -1,1 +1,19 @@
-{"name":"floorlight-studio","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs","start":"python3 serve.py"}}
+{
+  "name": "floorlight-studio",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Floor-projected rehabilitation games with a depth illusion, a ZED 2i tracker and an Isaac Sim digital twin.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:quick": "node --test tests/rehab.test.mjs tests/pack.test.mjs tests/simcheck.test.mjs",
+    "pack": "node tools/pack.mjs",
+    "soak": "node tools/soak.mjs",
+    "start": "python3 serve.py"
+  },
+  "devDependencies": {
+    "meshoptimizer": "1.3.0",
+    "playwright": "^1.50.0"
+  }
+}

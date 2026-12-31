@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Floorlight Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23f2a65a%22/%3E%3Cellipse cx=%2216%22 cy=%2219%22 rx=%2210%22 ry=%225%22 fill=%22%2314120f%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/studio.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
@@ -16,6 +17,7 @@
   <span class="push"></span>
   <p id="status" role="status"></p>
   <button id="camBtn" class="main">Play with my camera</button>
+  <button id="sessionBtn">Session</button>
   <button id="setupBtn">Set up</button>
   <button id="project">Project<span> full screen</span></button>
 </header>
@@ -46,6 +48,31 @@
     <label class="range" id="roomRow">Room light <input type="range" id="roomLight" min="0.05" max="1" step="0.05" value="0.45"></label>
   </fieldset>
   <div class="row"><label class="check"><input type="checkbox" id="snd" checked> Sound</label><button id="restart">Restart world</button><button id="closeSetup">Done</button></div>
+</aside>
+<aside id="session" class="panel" hidden aria-label="Therapy session">
+  <h2>Therapy session</h2>
+  <form id="profile" autocomplete="off">
+    <label class="field">Patient code <input type="text" name="id" maxlength="24" placeholder="e.g. P-014" spellcheck="false"></label>
+    <p class="note">Use a code, not a name. Sessions are saved only on this computer.</p>
+    <fieldset><legend>Weaker side</legend>
+      <div class="choice"><label><input type="radio" name="side" value="none"> Neither</label><label><input type="radio" name="side" value="left"> Left</label><label><input type="radio" name="side" value="right"> Right</label></div>
+    </fieldset>
+    <label class="range">Comfortable step <input type="range" name="reach" min="0.2" max="0.8" step="0.01"><output data-for="reach"></output></label>
+    <label class="range">Pace <input type="range" name="pace" min="0" max="1" step="0.05"><output data-for="pace"></output></label>
+    <label class="range">Start level <input type="range" name="level" min="1" max="10" step="1"><output data-for="level"></output></label>
+    <label class="range">Length <input type="range" name="minutes" min="2" max="30" step="1"><output data-for="minutes"></output></label>
+    <label class="range">Rest every <input type="range" name="restEvery" min="0" max="10" step="1"><output data-for="restEvery"></output></label>
+    <label class="check"><input type="checkbox" name="backward"> Allow stepping backwards</label>
+    <label class="check"><input type="checkbox" name="jumps"> Allow jumping (Canyon trail)</label>
+  </form>
+  <div id="live" hidden>
+    <dl class="stats"><div><dt>Time left</dt><dd id="liveTime">–</dd></div><div><dt>Reps</dt><dd id="liveReps">0</dd></div><div><dt>Success</dt><dd id="liveOk">–</dd></div><div><dt>Level</dt><dd id="liveLevel">–</dd></div></dl>
+    <p id="livePhase" class="note"></p>
+    <button id="skipRest" hidden>End rest now</button>
+  </div>
+  <div class="row"><button id="sessStart" class="main">Start session</button><button id="sessStop" hidden>End session</button><button id="sessClose">Done</button></div>
+  <section id="report" hidden></section>
+  <section id="history"></section>
 </aside>
 <figure id="camView" hidden aria-label="Your camera"></figure>
 <div id="handles" hidden></div>

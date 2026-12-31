@@ -1,0 +1,33 @@
+# Isaac Sim with the ZED SDK and the Stereolabs ZED extension, for headless runs on a GPU server.
+#
+#   docker build -f cloud/Dockerfile.isaac -t floorlight-isaac \
+#     --build-arg ZED_SDK_URL=<the ZED SDK .run link for Ubuntu and CUDA 12 from stereolabs.com/developers/release> .
+#
+# ZED_SDK_URL is required: the simulated camera streams through the ZED SDK, which must be on the
+# machine that runs Isaac Sim. ZED extension 5.3 and newer is built for Isaac Sim 6.1 (and runs on 6.0).
+ARG ISAAC_IMAGE=nvcr.io/nvidia/isaac-sim:6.1.0
+FROM ${ISAAC_IMAGE}
+
+ARG ZED_SDK_URL
+ARG ZED_ISAAC_REF=main
+USER root
+RUN test -n "${ZED_SDK_URL}" || (echo "Pass --build-arg ZED_SDK_URL=... (see cloud/README.md)" && false)
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      git git-lfs curl ca-certificates zstd lsb-release sudo build-essential \
+    && rm -rf /var/lib/apt/lists/*
+# ZED SDK, silent, without the GUI tools. Its installer wants a non-root user with sudo.
+RUN curl -fL -o /tmp/zed.run "${ZED_SDK_URL}" && chmod +x /tmp/zed.run \
+    && (id zedinst || useradd -m zedinst) && echo "zedinst ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/zedinst \
+    && su zedinst -c "/tmp/zed.run -- silent skip_tools skip_cuda" \
+    && rm -f /tmp/zed.run /etc/sudoers.d/zedinst
+# The Stereolabs extension. Its build script downloads the ZED runtime and Sim2Real libraries.
+RUN git clone --depth 1 --branch ${ZED_ISAAC_REF} https://github.com/stereolabs/zed-isaac-sim.git /opt/zed-isaac-sim \
+    && cd /opt/zed-isaac-sim && (test -x ./build.sh && ./build.sh || (test -x ./repo.sh && ./repo.sh build) || echo "No build script found: check the repository README") \
+    && test -d /opt/zed-isaac-sim/exts/sl.sensor.camera
+# The one package the runner needs that Isaac Sim's Python lacks.
+RUN /isaac-sim/python.sh -m pip install --no-cache-dir "websockets>=12"
+# Isaac Sim's containers run as user 1234 from 5.0 on; keep the extension readable by it.
+RUN chmod -R a+rX /opt/zed-isaac-sim
+USER 1234:1234
+WORKDIR /isaac-sim
+ENTRYPOINT ["/isaac-sim/python.sh"]

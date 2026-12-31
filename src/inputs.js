@@ -27,7 +27,7 @@ export class StudioInput {
   walk(x, y) { this.take(); this.person.goal = [Math.max(-1.45, Math.min(1.45, x)), Math.max(-1, Math.min(0.85, y))]; }
   update(dt, world, keys) {
     const p = this.person; this.t += dt; if (!this.auto) { this.idle += dt; const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), dy = (keys.up ? 1 : 0) - (keys.down ? 1 : 0); if (dx || dy) { this.idle = 0; p.goal = [Math.max(-1.45, Math.min(1.45, p.pos[0] + dx * 0.4)), Math.max(-1, Math.min(0.85, p.pos[1] + dy * 0.4))]; } if (keys.jump) { p.jump(); keys.jump = false; this.idle = 0; } p.wantCrouch = !!keys.crouch; if (this.idle > 25) this.auto = true; }
-    if (this.auto) world.demo(p, this.t); const ev = p.update(dt, world.speed ? 2 : 1.25); this.fig.pose(); const up = p.hop > 0.04, eye = p.eye;
+    if (this.auto) world.demo(p, this.t); const ev = p.update(dt, world.walkSpeed ?? (world.speed ? 2 : 1.25)); this.fig.pose(); const up = p.hop > 0.04, eye = p.eye;
     const mine = { id: 1, pos: { x: p.pos[0], y: p.pos[1] }, vel: { x: p.vel[0], y: p.vel[1] }, eye, state: up ? 'jump' : p.crouch > 0.6 ? 'crouch' : 'stand', contacts: ['L', 'R'].map((s) => { const f = p.foot[s]; return { key: s, x: f.x + 0.06 * Math.cos(f.a), y: f.y + 0.06 * Math.sin(f.a), active: f.down && !up, fresh: false }; }) };
     const truth = { players: [mine], events: ev.map((e) => ({ ...e, id: 1, x: e.type === 'step' ? e.x + 0.06 * Math.cos(p.face) : p.pos[0], y: e.type === 'step' ? e.y + 0.06 * Math.sin(p.face) : p.pos[1] })) };
     if (!this.sensor) return truth;

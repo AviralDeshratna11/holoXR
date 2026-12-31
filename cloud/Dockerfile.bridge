@@ -1,0 +1,13 @@
+# The camera bridge with the ZED SDK and its Python API, to receive the simulated ZED 2i's stream.
+#
+#   docker build -f cloud/Dockerfile.bridge -t floorlight-bridge --build-arg ZED_IMAGE=stereolabs/zed:<tag> .
+#
+# Pick a stereolabs/zed tag with the same ZED SDK version as the Isaac image, a "-devel-" or
+# "-runtime-" variant for CUDA 12 on Ubuntu 22.04 or 24.04 (hub.docker.com/r/stereolabs/zed/tags).
+ARG ZED_IMAGE
+FROM ${ZED_IMAGE}
+RUN python3 -m pip install --no-cache-dir "websockets>=12" numpy opencv-python-headless \
+    || python3 -m pip install --no-cache-dir --break-system-packages "websockets>=12" numpy opencv-python-headless
+RUN python3 -c "import pyzed.sl" || (echo "This image has no ZED Python API (pyzed). Use a stereolabs/zed tag that includes it." && false)
+WORKDIR /studio
+ENTRYPOINT ["python3", "/studio/bridge/zed_bridge.py"]

@@ -49,3 +49,8 @@ quit.blend
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Test and soak output
+runs/
+test-results/
+playwright-report/
